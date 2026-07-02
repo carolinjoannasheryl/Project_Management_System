@@ -1,0 +1,324 @@
+<app-header />
+
+<main class="project-detail-page">
+  <a class="back-link" routerLink="/projects">Back to projects</a>
+
+  @if (isLoading()) {
+    <section class="state-panel">
+      <h1>Loading project</h1>
+      <p>Fetching project details and tasks.</p>
+    </section>
+  } @else if (error()) {
+    <section class="state-panel error-panel">
+      <h1>Could not load project</h1>
+      <p>{{ error() }}</p>
+    </section>
+  } @else if (project()) {
+    <header>
+      <div>
+        <p class="eyebrow">Project</p>
+        <h1>{{ project()?.name }}</h1>
+        <p class="description">{{ project()?.description || 'No description added.' }}</p>
+      </div>
+      <button type="button" class="ghost-button" (click)="loadProject()">Refresh</button>
+    </header>
+
+    <section class="stats-grid">
+      <div>
+        <span>Total tasks</span>
+        <strong>{{ tasks().length }}</strong>
+      </div>
+      <div>
+        <span>Open tasks</span>
+        <strong>{{ openTaskCount() }}</strong>
+      </div>
+      <div>
+        <span>Done</span>
+        <strong>{{ doneTasks().length }}</strong>
+      </div>
+      <div>
+        <span>Members</span>
+        <strong>{{ members().length }}</strong>
+      </div>
+    </section>
+
+    @if (canManageProject) {
+      <section class="project-settings-panel">
+        <div>
+          <h2>Project settings</h2>
+          <p>Update this project or remove it from the workspace.</p>
+        </div>
+
+        <form [formGroup]="projectForm" (ngSubmit)="saveProject()">
+          <label>
+            Project name
+            <input type="text" formControlName="name" />
+          </label>
+
+          <label>
+            Description
+            <input type="text" formControlName="description" />
+          </label>
+
+          <div class="project-actions">
+            <button type="submit" [disabled]="isSavingProject() || isDeletingProject()">
+              {{ isSavingProject() ? 'Saving...' : 'Save changes' }}
+            </button>
+            <button
+              type="button"
+              class="danger-button"
+              [disabled]="isSavingProject() || isDeletingProject()"
+              (click)="deleteProject()"
+            >
+              {{ isDeletingProject() ? 'Deleting...' : 'Delete project' }}
+            </button>
+          </div>
+        </form>
+
+        @if (projectEditError()) {
+          <p class="form-error">{{ projectEditError() }}</p>
+        }
+      </section>
+
+      <section class="management-grid">
+        <div class="create-task-panel">
+          <h2>Create task</h2>
+          <form [formGroup]="taskForm" (ngSubmit)="createTask()">
+            <label>
+              Task title
+              <input type="text" formControlName="title" />
+            </label>
+
+            <label>
+              Description
+              <input type="text" formControlName="description" />
+            </label>
+
+            <label>
+              Priority
+              <select formControlName="priority">
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+              </select>
+            </label>
+
+            <label>
+              Assignee
+              <select formControlName="assigneeId">
+                <option value="">Unassigned</option>
+                @for (member of members(); track member.id) {
+                  <option [value]="member.userId">
+                    {{ member.userName }} · {{ member.role }}
+                  </option>
+                }
+              </select>
+            </label>
+
+            <button type="submit" [disabled]="isCreatingTask()">
+              {{ isCreatingTask() ? 'Creating...' : 'Create task' }}
+            </button>
+          </form>
+
+          @if (createTaskError()) {
+            <p class="form-error">{{ createTaskError() }}</p>
+          }
+        </div>
+
+        <div class="members-panel">
+          <div class="panel-header">
+            <h2>Members</h2>
+            <span>{{ members().length }}</span>
+          </div>
+
+          <form [formGroup]="memberForm" (ngSubmit)="addMember()">
+            <label>
+              User
+              <select formControlName="userId">
+                <option value="">Select user</option>
+                @for (user of users(); track user.id) {
+                  <option [value]="user.id">{{ user.name }} · {{ user.email }}</option>
+                }
+              </select>
+            </label>
+
+            <label>
+              Role
+              <select formControlName="role">
+                <option value="developer">Developer</option>
+                <option value="manager">Manager</option>
+              </select>
+            </label>
+
+            <button type="submit" [disabled]="isAddingMember()">
+              {{ isAddingMember() ? 'Adding...' : 'Add member' }}
+            </button>
+          </form>
+
+          @if (addMemberError()) {
+            <p class="form-error">{{ addMemberError() }}</p>
+          }
+
+          <div class="member-list">
+            @for (member of members(); track member.id) {
+              <div class="member-row">
+                <div>
+                  <strong>{{ member.userName }}</strong>
+                  <p>{{ member.userEmail }}</p>
+                </div>
+                <div class="member-actions">
+                  <select
+                    [value]="member.role"
+                    [disabled]="updatingMemberId() === member.id || removingMemberId() === member.id"
+                    (change)="updateMemberRole(member, $any($event.target).value)"
+                  >
+                    <option value="developer">Developer</option>
+                    <option value="manager">Manager</option>
+                  </select>
+                  <button
+                    type="button"
+                    class="small-danger-button"
+                    [disabled]="updatingMemberId() === member.id || removingMemberId() === member.id"
+                    (click)="removeMember(member)"
+                  >
+                    {{ removingMemberId() === member.id ? 'Removing...' : 'Remove' }}
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+
+          @if (memberActionError()) {
+            <p class="form-error">{{ memberActionError() }}</p>
+          }
+        </div>
+      </section>
+    }
+
+    @if (statusError()) {
+      <p class="status-error">{{ statusError() }}</p>
+    }
+
+    <section class="task-filters">
+      <label>
+        Search tasks
+        <input
+          type="search"
+          [value]="taskSearch()"
+          (input)="updateTaskSearch($event)"
+          placeholder="Title or description"
+        />
+      </label>
+
+      <label>
+        Priority
+        <select [value]="taskPriorityFilter()" (change)="updatePriorityFilter($event)">
+          <option value="all">All priorities</option>
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+        </select>
+      </label>
+
+      <label>
+        Assignee
+        <select [value]="taskAssigneeFilter()" (change)="updateAssigneeFilter($event)">
+          <option value="all">All assignees</option>
+          <option value="unassigned">Unassigned</option>
+          @for (member of members(); track member.id) {
+            <option [value]="member.userId">{{ member.userName }}</option>
+          }
+        </select>
+      </label>
+    </section>
+
+    <section class="board">
+      <article class="column">
+        <div class="column-header">
+          <h2>Todo</h2>
+          <span>{{ todoTasks().length }}</span>
+        </div>
+        @for (task of todoTasks(); track task.id) {
+          <div class="task-card">
+            <a [routerLink]="['/tasks', task.id]">
+              <h3>{{ task.title }}</h3>
+            </a>
+            <p>{{ task.description || 'No description.' }}</p>
+            <p class="assignee">Assignee: {{ assigneeName(task) }}</p>
+            <div class="task-footer">
+              <span>{{ task.priority }}</span>
+              <button
+                type="button"
+                class="status-button"
+                [disabled]="updatingTaskId() === task.id"
+                (click)="moveTask(task, 'in_progress')"
+              >
+                Start
+              </button>
+            </div>
+          </div>
+        } @empty {
+          <p class="empty-column">No tasks.</p>
+        }
+      </article>
+
+      <article class="column">
+        <div class="column-header">
+          <h2>In Progress</h2>
+          <span>{{ inProgressTasks().length }}</span>
+        </div>
+        @for (task of inProgressTasks(); track task.id) {
+          <div class="task-card">
+            <a [routerLink]="['/tasks', task.id]">
+              <h3>{{ task.title }}</h3>
+            </a>
+            <p>{{ task.description || 'No description.' }}</p>
+            <p class="assignee">Assignee: {{ assigneeName(task) }}</p>
+            <div class="task-footer">
+              <span>{{ task.priority }}</span>
+              <button
+                type="button"
+                class="status-button"
+                [disabled]="updatingTaskId() === task.id"
+                (click)="moveTask(task, 'done')"
+              >
+                Mark done
+              </button>
+            </div>
+          </div>
+        } @empty {
+          <p class="empty-column">No tasks.</p>
+        }
+      </article>
+
+      <article class="column">
+        <div class="column-header">
+          <h2>Done</h2>
+          <span>{{ doneTasks().length }}</span>
+        </div>
+        @for (task of doneTasks(); track task.id) {
+          <div class="task-card">
+            <a [routerLink]="['/tasks', task.id]">
+              <h3>{{ task.title }}</h3>
+            </a>
+            <p>{{ task.description || 'No description.' }}</p>
+            <p class="assignee">Assignee: {{ assigneeName(task) }}</p>
+            <div class="task-footer">
+              <span>{{ task.priority }}</span>
+              <button
+                type="button"
+                class="status-button"
+                [disabled]="updatingTaskId() === task.id"
+                (click)="moveTask(task, 'todo')"
+              >
+                Reopen
+              </button>
+            </div>
+          </div>
+        } @empty {
+          <p class="empty-column">No tasks.</p>
+        }
+      </article>
+    </section>
+  }
+</main>

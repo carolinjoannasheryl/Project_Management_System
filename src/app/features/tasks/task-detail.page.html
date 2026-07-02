@@ -1,0 +1,162 @@
+<app-header />
+
+<main class="task-detail-page">
+  @if (task()) {
+    <a class="back-link" [routerLink]="['/projects', task()?.projectId]">Back to project</a>
+  } @else {
+    <a class="back-link" routerLink="/projects">Back to projects</a>
+  }
+
+  @if (isLoading()) {
+    <section class="state-panel">
+      <h1>Loading task</h1>
+      <p>Fetching task details and comments.</p>
+    </section>
+  } @else if (error()) {
+    <section class="state-panel error-panel">
+      <h1>Could not load task</h1>
+      <p>{{ error() }}</p>
+    </section>
+  } @else if (task()) {
+    <header>
+      <div>
+        <p class="eyebrow">Task</p>
+        <h1>{{ task()?.title }}</h1>
+        <p class="description">{{ task()?.description || 'No description added.' }}</p>
+      </div>
+      <button type="button" class="ghost-button" (click)="loadTask()">Refresh</button>
+    </header>
+
+    <section class="meta-grid">
+      <div>
+        <span>Status</span>
+        <strong>{{ task()?.status }}</strong>
+      </div>
+      <div>
+        <span>Priority</span>
+        <strong>{{ task()?.priority }}</strong>
+      </div>
+      <div>
+        <span>Assignee</span>
+        <strong>
+          @if (assignee()) {
+            {{ assignee()?.name }} · {{ assignee()?.email }}
+          } @else {
+            Unassigned
+          }
+        </strong>
+      </div>
+      <div>
+        <span>Created</span>
+        <strong>{{ task()?.createdAt | date: 'mediumDate' }}</strong>
+      </div>
+    </section>
+
+    @if (canManageTask) {
+      <section class="edit-panel">
+        <div class="section-header">
+          <h2>Edit task</h2>
+        </div>
+
+        <form [formGroup]="editForm" (ngSubmit)="saveTask()">
+          <label>
+            Title
+            <input type="text" formControlName="title" />
+          </label>
+
+          <label>
+            Description
+            <input type="text" formControlName="description" />
+          </label>
+
+          <label>
+            Priority
+            <select formControlName="priority">
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select>
+          </label>
+
+          <label>
+            Assignee
+            <select formControlName="assigneeId">
+              <option value="">Unassigned</option>
+              @for (member of members(); track member.id) {
+                <option [value]="member.userId">
+                  {{ member.userName }} · {{ member.role }}
+                </option>
+              }
+            </select>
+          </label>
+
+          <div class="edit-actions">
+            <button type="submit" [disabled]="isSaving()">
+              {{ isSaving() ? 'Saving...' : 'Save task' }}
+            </button>
+            <button
+              type="button"
+              class="danger-button"
+              [disabled]="isDeleting()"
+              (click)="deleteTask()"
+            >
+              {{ isDeleting() ? 'Deleting...' : 'Delete task' }}
+            </button>
+          </div>
+        </form>
+
+        @if (editError()) {
+          <p class="form-error">{{ editError() }}</p>
+        }
+      </section>
+    }
+
+    <section class="comments-panel">
+      <div class="section-header">
+        <h2>Comments</h2>
+        <span>{{ comments().length }}</span>
+      </div>
+
+      <form class="comment-composer" [formGroup]="commentForm" (ngSubmit)="createComment()">
+        <div class="avatar">{{ initials(user()?.name) }}</div>
+        <div class="composer-box">
+          <div class="composer-meta">
+            <strong>{{ user()?.name }}</strong>
+            <span>Add an update or ask a question</span>
+          </div>
+          <textarea
+            formControlName="body"
+            rows="4"
+            placeholder="Add a comment..."
+          ></textarea>
+          <div class="composer-actions">
+            <button type="submit" [disabled]="isCommenting()">
+              {{ isCommenting() ? 'Saving...' : 'Save' }}
+            </button>
+          </div>
+        </div>
+      </form>
+
+      @if (commentError()) {
+        <p class="form-error">{{ commentError() }}</p>
+      }
+
+      <div class="comment-list">
+        @for (comment of comments(); track comment.id) {
+          <article class="comment-card">
+            <div class="avatar">{{ initials(comment.authorName) }}</div>
+            <div class="comment-content">
+              <div class="comment-meta">
+                <strong>{{ comment.authorName }}</strong>
+                <span>{{ comment.createdAt | date: 'medium' }}</span>
+              </div>
+              <p>{{ comment.body }}</p>
+            </div>
+          </article>
+        } @empty {
+          <p class="empty-comments">No comments yet.</p>
+        }
+      </div>
+    </section>
+  }
+</main>

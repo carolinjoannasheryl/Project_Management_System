@@ -1,0 +1,83 @@
+<app-header />
+
+<main class="projects-page">
+  <header>
+    <div>
+      <p class="eyebrow">Workspace</p>
+      <h1>Projects</h1>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="ghost-button" (click)="loadProjects()">Refresh</button>
+    </div>
+  </header>
+
+  @if (canCreateProject) {
+    <section class="create-panel">
+      <form [formGroup]="createForm" (ngSubmit)="createProject()">
+        <label>
+          Project name
+          <input type="text" formControlName="name" />
+        </label>
+
+        <label>
+          Description
+          <input type="text" formControlName="description" />
+        </label>
+
+        <button type="submit" [disabled]="isCreating()">
+          {{ isCreating() ? 'Creating...' : 'Create project' }}
+        </button>
+      </form>
+
+      @if (createError()) {
+        <p class="form-error">{{ createError() }}</p>
+      }
+    </section>
+  }
+
+  @if (isLoading()) {
+    <section class="state-panel">
+      <h2>Loading projects</h2>
+      <p>Fetching your workspace from the backend.</p>
+    </section>
+  } @else if (error()) {
+    <section class="state-panel error-panel">
+      <h2>Could not load projects</h2>
+      <p>{{ error() }}</p>
+    </section>
+  } @else if (projects().length === 0) {
+    <section class="state-panel">
+      <h2>No projects yet</h2>
+      <p>Create a project as an admin or manager to get started.</p>
+    </section>
+  } @else {
+    <section class="stats-grid" [class.developer-stats]="isDeveloper">
+      <div>
+        <span>Total projects</span>
+        <strong>{{ totalProjects() }}</strong>
+      </div>
+      @if (!isDeveloper) {
+        <div>
+          <span>Created by you</span>
+          <strong>{{ myProjects() }}</strong>
+        </div>
+      }
+      <div>
+        <span>Latest project</span>
+        <strong>{{ recentProject()?.name }}</strong>
+      </div>
+    </section>
+
+    <section class="project-grid">
+      @for (project of projects(); track project.id) {
+        <a class="project-card" [routerLink]="['/projects', project.id]">
+          <div>
+            <h2>{{ project.name }}</h2>
+            <p>{{ project.description || 'No description added.' }}</p>
+          </div>
+          <span>Created {{ project.createdAt | date: 'mediumDate' }}</span>
+        </a>
+      }
+    </section>
+  }
+</main>

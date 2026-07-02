@@ -1,0 +1,12 @@
+<nav class="app-header">
+  <a class="brand" routerLink="/projects">
+    <span class="brand-mark">PM</span>
+    <span>Project Management</span>
+  </a>
+
+  <div class="nav-actions">
+    <a routerLink="/projects">Projects</a>
+    <span class="user-pill">{{ user()?.name }} · {{ user()?.role }}</span>
+    <button type="button" (click)="logout()">Logout</button>
+  </div>
+</nav>
